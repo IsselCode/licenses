@@ -1,14 +1,10 @@
-# Project-level configuration.
-cmake_minimum_required(VERSION 3.14)
+# Firebase C++ SDK 14.2 requires CMake 3.22.
+cmake_minimum_required(VERSION 3.22...3.25)
 project(licenses LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
 set(BINARY_NAME "licenses")
-
-# Explicitly opt in to modern CMake behaviors to avoid warnings with recent
-# versions of CMake.
-cmake_policy(VERSION 3.14...3.25)
 
 # Define build configuration option.
 get_property(IS_MULTICONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
@@ -55,6 +51,11 @@ add_subdirectory("runner")
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
+# The Firebase C++ SDK can request policies older than CMake 4 supports.
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 4.0 AND
+   "${CMAKE_POLICY_VERSION_MINIMUM}" VERSION_LESS 3.10)
+  set(CMAKE_POLICY_VERSION_MINIMUM 3.10)
+endif()
 include(flutter/generated_plugins.cmake)
 
 

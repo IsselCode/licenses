@@ -1,0 +1,44 @@
+rules_version = '2';
+
+service cloud.firestore {
+
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDoc().role == "admin";
+    }
+
+    function validTypes() {
+      return request.resource.data.status is bool
+        && request.resource.data.uses is int
+        && request.resource.data.limit is int;
+    }
+  
+    match /systems/{id} {
+    	allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
+    match /licenses/{id} {
+    	allow get: if true;
+      allow update: if validTypes()
+        && request.resource.data.keys().hasOnly(resource.data.keys())
+        && request.resource.data.diff(resource.data).changedKeys().hasOnly(["status", "uses", "identifier"])
+        && request.resource.data.limit == resource.data.limit
+        && request.resource.data.uses == resource.data.uses + 1
+        && request.resource.data.uses <= resource.data.limit
+        && resource.data.status == false;
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
+  }
+}

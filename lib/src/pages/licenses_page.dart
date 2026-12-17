@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
 import 'package:issel_code_widgets/issel_code_widgets.dart';
+import 'package:licenses/core/app/desktop_shell.dart';
 import 'package:licenses/core/services/navigation_service.dart';
 import 'package:licenses/core/services/toast_service.dart';
 import 'package:licenses/src/clean_features/entities/license_entity.dart';
@@ -17,16 +18,23 @@ import '../../core/app/consts.dart';
 import '../../inject_container.dart';
 
 class LicensesPage extends StatefulWidget {
-  const LicensesPage({super.key});
+  const LicensesPage({
+    super.key,
+    required this.searchController,
+    required this.onSearch,
+  });
+
+  final TextEditingController searchController;
+  final ValueChanged<String> onSearch;
 
   @override
   State<LicensesPage> createState() => _LicensesPageState();
 }
 
 class _LicensesPageState extends State<LicensesPage> {
+  static const _toolbarHeight = 48.0;
 
-
-  late Future<void> getLicenses;
+  late Future<CtrlResponse> getLicenses;
 
   @override
   void initState() {
@@ -37,146 +45,201 @@ class _LicensesPageState extends State<LicensesPage> {
 
   @override
   Widget build(BuildContext context) {
-    ThemeData theme = Theme.of(context);
-    ColorScheme colorScheme = theme.colorScheme;
-    TextTheme textTheme = theme.textTheme;
-    Size size = MediaQuery.of(context).size;
+    final colorScheme = Theme.of(context).colorScheme;
 
     LicensesController licensesController = context.watch();
 
     return CustomMaterialIndicator(
-      onRefresh: () async {
-        getLicenses = licensesController.getLicenses(refresh: true);
-      },
+      onRefresh: refreshLicenses,
       child: Column(
+        spacing: 12,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            spacing: 12,
             children: [
-              Text(
-                "Licencias Activas",
-                style: textTheme.titleLarge,
+              Expanded(child: _buildSearchField(colorScheme)),
+              IsselButton(
+                text: 'Nuevo',
+                width: 112,
+                height: _toolbarHeight,
+                onTap: addNewLicense,
               ),
-              IconButton(
-                style: IconButton.styleFrom(
-                  backgroundColor: colorScheme.onPrimary,
-                ),
-                onPressed: addNewLicense,
-                icon: Icon(
-                  Icons.add_outlined,
-                  color: colorScheme.primary,
-                )
-              )
             ],
           ),
           FutureBuilder(
             future: getLicenses,
             builder: (context, snapshot) {
-
-              if (snapshot.connectionState == ConnectionState.waiting) {
+              if (snapshot.connectionState == ConnectionState.waiting &&
+                  licensesController.showedLicenses.isEmpty) {
                 return Expanded(
                   child: IsselShimmer(
                     width: double.infinity,
-                    height: double.infinity
+                    height: double.infinity,
+                  ),
+                );
+              }
+
+              final licenses = licensesController.showedLicenses;
+              if (licenses.isEmpty) {
+                final message = snapshot.data?.message ?? 'No hay licencias';
+                return Expanded(
+                  child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Center(
+                          child: Text(message, textAlign: TextAlign.center),
+                        ),
+                      ),
+                    ],
                   ),
                 );
               }
 
               return Expanded(
                 child: ListView.separated(
-                  itemCount: licensesController.showedLicenses.length,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  itemCount: licenses.length,
                   separatorBuilder: (context, index) => const Gap(10),
-                  itemBuilder: (context, index) {
-                    LicenseEntity license = licensesController.showedLicenses[index];
-                    return ListTile(
-                      leading: Image.network(
-                        'https://www.google.com/s2/favicons?sz=256&domain=${license.url}',
-                        width: 50,
-                        height: 50,
-                      ),
-                      title: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(license.company,),
-                          Row(
-                            spacing: 8,
-                            children: [
-                              Text(
-                                license.license,
-                                style: textTheme.bodyMedium?.copyWith(
-                                    color: AppColors.grey
-                                ),
-                              ),
-                              InkWell(
-                                onTap: () => copyLicense(license.license),
-                                child: const Icon(Icons.copy_outlined, size: 18),
-                              )
-                            ],
-                          ),
-                        ],
-                      ),
-                      contentPadding: EdgeInsets.all(0),
-                      trailing: Material(
-                        shape: CircleBorder(),
-                        color: license.status ? colorScheme.primary : colorScheme.onPrimary,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(20), // para splash redondito
-                          onTap: () => licenseInfo(license),
-                          child: Padding(
-                            padding: EdgeInsets.all(8), // área táctil un poco más grande
-                            child: Icon(
-                              Icons.arrow_forward_ios_outlined,
-                              size: 16,
-                              color: license.status ? colorScheme.onPrimary : colorScheme.primary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
+                  itemBuilder: (context, index) =>
+                      _buildLicenseRow(context, licenses[index]),
                 ),
               );
-
             },
-          )
+          ),
         ],
       ),
     );
   }
 
+  Widget _buildLicenseRow(BuildContext context, LicenseEntity license) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return IsselPill(
+      color: colors.surfaceContainer,
+      height: null,
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 4, 4),
+      onTap: () => licenseInfo(license),
+      widget: Row(
+        spacing: 8,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: IsselAssetContainer(
+              asset: AppAssets.key,
+              network: license.url.isEmpty ? null : license.url,
+              width: 36,
+              height: 36,
+            ),
+          ),
+          Expanded(
+            child: Text(license.company, style: theme.textTheme.bodyLarge),
+          ),
+          IsselCaptionButton(
+            icon: const Icon(Icons.copy_outlined),
+            tooltip: 'Copiar licencia',
+            size: 48,
+            iconSize: 18,
+            onPressed: () => copyLicense(license.license),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchField(ColorScheme colors) {
+    return Material(
+      color: colors.surfaceContainer,
+      borderRadius: BorderRadius.circular(10),
+      child: Row(
+        children: [
+          Expanded(
+            child: IsselTextFormField(
+              controller: widget.searchController,
+              hintText: 'Buscar por licencia',
+              prefixIcon: Icons.search,
+              fillColor: Colors.transparent,
+              height: _toolbarHeight,
+              textInputAction: TextInputAction.search,
+              onSubmitted: widget.onSearch,
+            ),
+          ),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: widget.searchController,
+            builder: (context, value, _) {
+              if (value.text.isEmpty) return const SizedBox.shrink();
+
+              return TextFieldTapRegion(
+                child: IsselCaptionButton(
+                  icon: const Icon(Icons.close),
+                  tooltip: 'Limpiar búsqueda',
+                  color: colors.outline,
+                  size: _toolbarHeight,
+                  onPressed: () {
+                    widget.searchController.clear();
+                    widget.onSearch('');
+                  },
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> refreshLicenses() async {
+    final request = context.read<LicensesController>().getLicenses(
+      refresh: true,
+    );
+    setState(() => getLicenses = request);
+    final response = await request;
+    if (mounted && !response.success && response.message != null) {
+      locator<ToastService>().error(response.message!);
+    }
+  }
+
   Future<void> addNewLicense() async {
-    AddNewLicenseInput? result = await showDialog<AddNewLicenseInput?>(
+    AddNewLicenseInput? result = await showDialog<AddNewLicenseInput>(
       context: context,
-      builder: (context) => AddLicenseDialog(),
+      builder: (context) => const AddLicenseDialog(),
     );
 
-    LicensesController licensesController = context.read();
+    if (!mounted || result == null) return;
 
-    if (result != null) {
-      context.loaderOverlay.show();
-      CtrlResponse ctrlResponse = await licensesController.addLicense(result);
-      context.loaderOverlay.hide();
-      ToastService toastService = locator();
-      if (ctrlResponse.success) {
-        toastService.success("Licencia creada con éxito");
-      } else {
-        toastService.error(ctrlResponse.message!);
-      }
+    final licensesController = context.read<LicensesController>();
+    final overlay = context.loaderOverlay;
+    overlay.show();
+    final CtrlResponse ctrlResponse;
+    try {
+      ctrlResponse = await licensesController.addLicense(result);
+    } finally {
+      overlay.hide();
     }
-
+    if (!mounted) return;
+    final toastService = locator<ToastService>();
+    if (ctrlResponse.success) {
+      toastService.success("Licencia creada con éxito");
+    } else {
+      toastService.error(ctrlResponse.message!);
+    }
   }
 
   void licenseInfo(LicenseEntity license) {
     NavigationService navigationService = locator();
-    navigationService.navigateTo(LicenseView(license: license));
+    navigationService.navigateTo(
+      LicenseView(license: license),
+      page: AppPage.licenseDetails,
+      fade: DesktopShell.sectionOf(context) != null,
+    );
   }
 
   Future<void> copyLicense(String license) async {
-    Clipboard.setData(
-      ClipboardData(text: license)
-    );
-    ToastService toastService = locator();
-    toastService.success("Licencia copiada al portapapeles");
+    await Clipboard.setData(ClipboardData(text: license));
+    if (mounted) {
+      locator<ToastService>().success("Licencia copiada al portapapeles");
+    }
   }
 }

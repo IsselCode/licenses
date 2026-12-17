@@ -13,7 +13,9 @@ GetIt locator = GetIt.instance;
 
 Future<void> injectContainer() async {
 
-  locator.registerLazySingleton(() => NavigationService(),);
+  locator.registerLazySingleton(
+    () => NavigationService(initialPage: AppPage.splash),
+  );
   locator.registerLazySingleton(() => ToastService(),);
   locator.registerLazySingleton(() => FormFieldValidationService(),);
 

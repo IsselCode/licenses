@@ -1,79 +1,70 @@
 import 'package:flutter/material.dart';
 import 'package:issel_code_widgets/issel_code_widgets.dart';
-import '../../../core/app/consts.dart';
 
-class AddSystemDialog extends StatelessWidget {
+import 'vision_dialog.dart';
 
-  final TextEditingController nameCtrl = TextEditingController();
-  final GlobalKey<FormState> form = GlobalKey<FormState>();
+class AddSystemDialog extends StatefulWidget {
+  const AddSystemDialog({super.key});
 
-  AddSystemDialog({super.key});
+  @override
+  State<AddSystemDialog> createState() => _AddSystemDialogState();
+}
+
+class _AddSystemDialogState extends State<AddSystemDialog> {
+  final _form = GlobalKey<FormState>();
+  final _name = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    ThemeData theme = Theme.of(context);
-    TextTheme textTheme = theme.textTheme;
-    ColorScheme colorScheme = theme.colorScheme;
+    final theme = Theme.of(context);
+    const fieldLabel = 'Nombre del sistema';
 
-    return Dialog(
-      child: Container(
-        width: 350,
-        padding: EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: colorScheme.surface,
-          borderRadius: BorderRadius.circular(24)
-        ),
-        child: SingleChildScrollView(
-          child: Form(
-            key: form,
-            child: Column(
-              spacing: 25,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flex(
-                  direction: Axis.vertical,
-                  spacing: 10,
-                  children: [
-                    //* Titulo
-                    Text("Crear Sistema", style: textTheme.headlineMedium,),
-                    Text("Ingresa el nombre de tu nuevo sistema", style: textTheme.bodyMedium,),
-                    //* Description
-                  ],
-                ),
-                //* Campo de texto
-                IsselTextFormField(
-                  controller: nameCtrl,
-                  hintText: "Vision General",
-                  prefixIcon: Icons.app_registration_outlined,
-                  fillColor: theme.scaffoldBackgroundColor,
-                  validator: (value) {
-                    if (value == null || value.isEmpty) return "Esto no puede estar vacío.";
-                  },
-                ),
-                //* Action Boxes
-                IsselButton(
-                  text: "Crear",
-                  onTap: () {
-
-                    if (!form.currentState!.validate()) {
-                      return ;
-                    }
-
-                    Navigator.pop(context, nameCtrl.text.trim());
-                  },
-                ),
-                //* Cancelar
-                IsselButton(
-                  color: Colors.transparent,
-                  textColor: AppColors.grey,
-                  text: "¡No, Gracias!",
-                  onTap: () => Navigator.pop(context, null),
-                )
-              ],
+    return Form(
+      key: _form,
+      child: VisionDialog(
+        title: 'Crear sistema',
+        icon: Icons.app_registration_outlined,
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 6,
+          children: [
+            ExcludeSemantics(
+              child: Text(fieldLabel, style: theme.textTheme.bodyMedium),
             ),
-          ),
+            Semantics(
+              label: fieldLabel,
+              child: IsselTextFormField(
+                controller: _name,
+                hintText: '',
+                autofocus: true,
+                fillColor: theme.colorScheme.surfaceContainer,
+                height: 52,
+                textInputAction: TextInputAction.done,
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Ingresa un nombre.'
+                    : null,
+                onSubmitted: (_) => _submit(),
+              ),
+            ),
+          ],
         ),
+        actionLabel: 'Crear',
+        onAction: _submit,
+        onCancel: () => Navigator.of(context).pop(),
       ),
     );
+  }
+
+  void _submit() {
+    if (ModalRoute.isCurrentOf(context) == true &&
+        _form.currentState!.validate()) {
+      Navigator.of(context).pop(_name.text.trim());
+    }
   }
 }

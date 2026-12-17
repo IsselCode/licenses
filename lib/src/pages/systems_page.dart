@@ -20,8 +20,7 @@ class SystemsPage extends StatefulWidget {
 }
 
 class _SystemsPageState extends State<SystemsPage> {
-
-  late Future<void> getSystems;
+  late Future<CtrlResponse> getSystems;
 
   @override
   void initState() {
@@ -34,38 +33,26 @@ class _SystemsPageState extends State<SystemsPage> {
   Widget build(BuildContext context) {
     ThemeData theme = Theme.of(context);
     ColorScheme colorScheme = theme.colorScheme;
-    TextTheme textTheme = theme.textTheme;
-    Size size = MediaQuery.of(context).size;
 
     // Controllers
     LicensesController licensesController = context.watch();
 
     return Column(
+      spacing: 12,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              "Sistemas Disponibles",
-              style: textTheme.titleLarge,
-            ),
-            IconButton(
-                style: IconButton.styleFrom(
-                  backgroundColor: colorScheme.onPrimary,
-                ),
-                onPressed: () => addNewSystem(context),
-                icon: Icon(
-                  Icons.add_outlined,
-                  color: colorScheme.primary,
-                )
-            ),
-          ],
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: IsselButton(
+            text: 'Nuevo',
+            width: 112,
+            height: 48,
+            onTap: addNewSystem,
+          ),
         ),
         FutureBuilder(
           future: getSystems,
           builder: (context, snapshot) {
-
-            if (snapshot.connectionState == ConnectionState.waiting){
+            if (snapshot.connectionState == ConnectionState.waiting) {
               return Expanded(
                 child: IsselShimmer(
                   width: double.infinity,
@@ -75,8 +62,15 @@ class _SystemsPageState extends State<SystemsPage> {
               );
             }
 
-            if (licensesController.systems.length == 0) {
-              return Expanded(child: Center(child: Text("No hay sistemas"),));
+            if (licensesController.systems.isEmpty) {
+              return Expanded(
+                child: Center(
+                  child: Text(
+                    snapshot.data?.message ?? 'No hay sistemas',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              );
             }
 
             return Expanded(
@@ -85,67 +79,88 @@ class _SystemsPageState extends State<SystemsPage> {
                 separatorBuilder: (context, index) => const Gap(10),
                 itemBuilder: (context, index) {
                   SystemEntity system = licensesController.systems[index];
-                  return ListTile(
-                      title: Text(system.name),
-                      contentPadding: EdgeInsets.zero,
-                      trailing: IconButton(
+                  return IsselPill(
+                    color: colorScheme.surfaceContainer,
+                    height: null,
+                    padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 4, 4),
+                    widget: Row(
+                      spacing: 8,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            system.name,
+                            style: theme.textTheme.bodyLarge,
+                          ),
+                        ),
+                        IsselCaptionButton(
+                          icon: const Icon(Icons.delete_outline),
+                          tooltip: 'Eliminar sistema',
+                          size: 48,
+                          iconSize: 16,
+                          color: colorScheme.error,
                           onPressed: () => deleteSystem(system),
-                          icon: Icon(
-                            Icons.delete_outline_outlined,
-                            color: Colors.red,
-                            size: 16,
-                          )
-                      )
+                        ),
+                      ],
+                    ),
                   );
                 },
               ),
             );
-
           },
         ),
       ],
     );
   }
 
-  Future<void> addNewSystem(BuildContext context) async {
-    String? result = await showDialog<String?>(
+  Future<void> addNewSystem() async {
+    String? result = await showDialog<String>(
       context: context,
-      builder: (context) => AddSystemDialog(),
+      builder: (context) => const AddSystemDialog(),
     );
 
-    LicensesController licensesController = context.read();
+    if (!mounted || result == null) return;
 
-    if (result != null) {
-      context.loaderOverlay.show();
-      CtrlResponse ctrlResponse = await licensesController.addSystem(result);
-      context.loaderOverlay.hide();
-      ToastService toastService = locator();
-      if (ctrlResponse.success) {
-        toastService.success("$result creado con éxito");
-      } else {
-        toastService.error(ctrlResponse.message!);
-      }
+    final licensesController = context.read<LicensesController>();
+    final overlay = context.loaderOverlay;
+    overlay.show();
+    final CtrlResponse ctrlResponse;
+    try {
+      ctrlResponse = await licensesController.addSystem(result);
+    } finally {
+      overlay.hide();
+    }
+    if (!mounted) return;
+    final toastService = locator<ToastService>();
+    if (ctrlResponse.success) {
+      toastService.success("$result creado con éxito");
+    } else {
+      toastService.error(ctrlResponse.message!);
     }
   }
 
   Future<void> deleteSystem(SystemEntity system) async {
-    bool? result = await showDialog<bool?>(
+    bool? result = await showDialog<bool>(
       context: context,
       builder: (context) => DeleteSystemDialog(item: system.name),
     );
 
-    LicensesController licensesController = context.read();
+    if (!mounted || result != true) return;
 
-    if (result != null && result) {
-      context.loaderOverlay.show();
-      CtrlResponse ctrlResponse = await licensesController.deleteSystem(system);
-      context.loaderOverlay.hide();
-      ToastService toastService = locator();
-      if (ctrlResponse.success) {
-        toastService.success("${system.name} eliminado con éxito");
-      } else {
-        toastService.error(ctrlResponse.message!);
-      }
+    final licensesController = context.read<LicensesController>();
+    final overlay = context.loaderOverlay;
+    overlay.show();
+    final CtrlResponse ctrlResponse;
+    try {
+      ctrlResponse = await licensesController.deleteSystem(system);
+    } finally {
+      overlay.hide();
+    }
+    if (!mounted) return;
+    final toastService = locator<ToastService>();
+    if (ctrlResponse.success) {
+      toastService.success("${system.name} eliminado con éxito");
+    } else {
+      toastService.error(ctrlResponse.message!);
     }
   }
 }

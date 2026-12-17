@@ -1,205 +1,203 @@
 import 'package:flutter/material.dart';
 import 'package:issel_code_widgets/issel_code_widgets.dart';
+import 'package:licenses/core/app/consts.dart';
+import 'package:licenses/src/clean_features/entities/ctrl_response.dart';
 import 'package:licenses/src/clean_features/entities/system_entity.dart';
 import 'package:licenses/src/clean_features/inputs/add_new_license_input.dart';
 import 'package:licenses/src/controllers/licenses_controller.dart';
 import 'package:provider/provider.dart';
-import '../../../core/app/consts.dart';
+
+import 'vision_dialog.dart';
 
 class AddLicenseDialog extends StatefulWidget {
-
-
-  AddLicenseDialog({super.key});
+  const AddLicenseDialog({super.key});
 
   @override
   State<AddLicenseDialog> createState() => _AddLicenseDialogState();
 }
 
 class _AddLicenseDialogState extends State<AddLicenseDialog> {
-
-
-  late Future<void> getSystems;
+  final _formKey = GlobalKey<FormState>();
+  final _limitKey = GlobalKey<FormFieldState<double>>();
+  final _clientController = TextEditingController();
+  final _websiteController = TextEditingController();
+  final _responsibleController = TextEditingController();
+  late final Future<CtrlResponse> _systemsRequest;
+  SystemEntity? _selectedSystem;
 
   @override
   void initState() {
     super.initState();
-    LicensesController licensesController = context.read();
-    getSystems = licensesController.getSystems();
+    _systemsRequest = context.read<LicensesController>().getSystems();
   }
 
-  SystemEntity? systemEntity;
-  final TextEditingController clientCtrl = TextEditingController();
-  final TextEditingController pageCtrl = TextEditingController();
-  final TextEditingController respCtrl = TextEditingController();
-  int limit = 1;
-
-  final GlobalKey<FormState> form = GlobalKey<FormState>();
+  @override
+  void dispose() {
+    _clientController.dispose();
+    _websiteController.dispose();
+    _responsibleController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    ThemeData theme = Theme.of(context);
-    TextTheme textTheme = theme.textTheme;
-    ColorScheme colorScheme = theme.colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final systems = context.watch<LicensesController>().systems;
 
-    LicensesController licensesController = context.watch();
+    return Form(
+      key: _formKey,
+      child: VisionDialog(
+        title: 'Crear licencia',
+        icon: Icons.vpn_key_outlined,
+        actionLabel: 'Crear',
+        actionEnabled: systems.isNotEmpty,
+        onAction: _createLicense,
+        onCancel: () => Navigator.of(context).pop(),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            FutureBuilder<CtrlResponse>(
+              future: _systemsRequest,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const IsselShimmer(width: double.infinity, height: 60);
+                }
 
-    return Dialog(
-      child: Container(
-        width: 350,
-        padding: EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: colorScheme.surface,
-          borderRadius: BorderRadius.circular(24)
-        ),
-        child: SingleChildScrollView(
-          child: Form(
-            key: form,
-            child: Column(
-              spacing: 25,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                //* Imagen
-                IsselAssetContainer(
-                  asset: AppAssets.key,
-                  network: pageCtrl.text,
-                  height: 84,
-                  width: 84,
-                ),
+                final systemsUnavailable =
+                    snapshot.hasError || snapshot.data?.success == false;
 
-                Flex(
-                  direction: Axis.vertical,
-                  spacing: 10,
-                  children: [
-                    //* Titulo
-                    Text("Crear", style: textTheme.headlineMedium,),
-                    Text(
-                      "¿Estas seguro que quieres remover esta base de datos?",
-                      textAlign: TextAlign.center,
-                    )
-                    //* Description
+                return IsselDropdown2<SystemEntity>(
+                  color: colors.surfaceContainer,
+                  height: 60,
+                  items: [
+                    for (final system in systems)
+                      DropdownMenuItem(value: system, child: Text(system.name)),
                   ],
-                ),
-
-                // Formulario
-                Flex(
-                  spacing: 10,
-                  direction: Axis.vertical,
-                  children: [
-                    FutureBuilder(
-                      future: getSystems,
-                      builder: (context, snapshot) {
-
-                        if (snapshot.connectionState == ConnectionState.waiting) {
-                          return IsselShimmer(
-                              width: double.infinity,
-                              height: 60
-                          );
-                        }
-
-                        return IsselDropdown2(
-                          color: theme.scaffoldBackgroundColor,
-                          height: 60,
-                          items: licensesController.systems.map((e) {
-                            return DropdownMenuItem(
-                              value: e,
-                              child: Text(e.name),
-                            );
-                          },).toList(),
-                          value: systemEntity,
-                          hintText: "Sistema",
-                          onChanged: (value) {
-                            systemEntity = value;
-                            setState(() {});
-                          },
-                          validator: (value) {
-                            if (value == null) return "Selecciona un sistema.";
-                          },
-                        );
-
-                      },
-                    ),
-
-                    //* Cliente
-                    IsselTextFormField(
-                      controller: clientCtrl,
-                      hintText: "Cliente",
-                      prefixIcon: Icons.business_outlined,
-                      fillColor: theme.scaffoldBackgroundColor,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) return "Esto no puede estar vacío.";
-                      },
-                    ),
-
-                    //* Página Web
-                    IsselTextFormField(
-                      controller: pageCtrl,
-                      hintText: "Página Web",
-                      prefixIcon: Icons.web_outlined,
-                      fillColor: theme.scaffoldBackgroundColor,
-                      onChanged: (value) {
-                        setState(() {});
-                      },
-                      validator: (value) {
-                        if (value == null || value.isEmpty) return "Esto no puede estar vacío.";
-                      },
-                    ),
-
-                    //* Responsable
-                    IsselTextFormField(
-                      controller: respCtrl,
-                      hintText: "Responsable",
-                      prefixIcon: Icons.person_outline,
-                      fillColor: theme.scaffoldBackgroundColor,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) return "Esto no puede estar vacío.";
-                      },
-                    ),
-
-                    // Limite
-                    IsselStepperField(
-                      backColor: theme.scaffoldBackgroundColor,
-                      counterColor: colorScheme.surface,
-                      title: "Limite",
-                      minValue: 1,
-                      maxValue: 99,
-                      onChanged: (value) => limit = value,
-                    )
-                  ],
-                ),
-
-
-                //* Action Boxes
-                IsselButton(
-                  text: "Crear",
-                  onTap: () {
-
-                    if (!form.currentState!.validate()) {
-                      return ;
-                    }
-
-                    AddNewLicenseInput input = AddNewLicenseInput(
-                      url: pageCtrl.text,
-                      responsablePersonName: respCtrl.text,
-                      system: systemEntity!,
-                      company: clientCtrl.text,
-                      limit: limit
-                    );
-
-                    Navigator.pop(context, input);
-                  },
-                ),
-                //* Cancelar
-                IsselButton(
-                  color: Colors.transparent,
-                  textColor: AppColors.grey,
-                  text: "¡No, Gracias!",
-                  onTap: () => Navigator.pop(context, null),
-                )
-              ],
+                  value: _selectedSystem,
+                  hintText: systemsUnavailable
+                      ? 'Error al cargar sistemas'
+                      : systems.isEmpty
+                      ? 'No hay sistemas disponibles'
+                      : 'Sistema',
+                  onChanged: (value) => setState(() => _selectedSystem = value),
+                  validator: (value) =>
+                      value == null ? 'Selecciona un sistema.' : null,
+                );
+              },
             ),
-          ),
+            IsselTextFormField(
+              controller: _clientController,
+              hintText: 'Cliente',
+              prefixIcon: Icons.business_outlined,
+              fillColor: colors.surfaceContainer,
+              textInputAction: TextInputAction.next,
+              validator: _validateRequired,
+            ),
+            _buildWebsiteField(colors),
+            IsselTextFormField(
+              controller: _responsibleController,
+              hintText: 'Responsable',
+              prefixIcon: Icons.person_outline,
+              fillColor: colors.surfaceContainer,
+              textInputAction: TextInputAction.next,
+              validator: _validateRequired,
+            ),
+            FormField<double>(
+              key: _limitKey,
+              initialValue: 1,
+              validator: (value) =>
+                  value != null && value == value.roundToDouble()
+                  ? null
+                  : 'Ingresa un límite entero.',
+              builder: (field) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  IsselStepperField(
+                    backColor: colors.surfaceContainer,
+                    counterColor: colors.surface,
+                    title: 'Límite',
+                    initValue: 1,
+                    minValue: 1,
+                    maxValue: 99,
+                    onChanged: field.didChange,
+                  ),
+                  if (field.errorText case final error?)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12),
+                      child: Text(
+                        error,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colors.error,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
+  }
+
+  Widget _buildWebsiteField(ColorScheme colors) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _websiteController,
+      builder: (context, value, field) {
+        final website = value.text.trim();
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [
+            Expanded(child: field!),
+            if (website.isNotEmpty)
+              IsselAssetContainer(
+                asset: AppAssets.key,
+                network: website,
+                color: colors.surfaceContainer,
+                width: 60,
+                height: 60,
+              ),
+          ],
+        );
+      },
+      child: IsselTextFormField(
+        controller: _websiteController,
+        hintText: 'Página Web',
+        prefixIcon: Icons.web_outlined,
+        fillColor: colors.surfaceContainer,
+        keyboardType: TextInputType.url,
+        textInputAction: TextInputAction.next,
+        validator: _validateRequired,
+      ),
+    );
+  }
+
+  String? _validateRequired(String? value) =>
+      value == null || value.isEmpty ? 'Esto no puede estar vacío.' : null;
+
+  void _createLicense() {
+    if (ModalRoute.isCurrentOf(context) != true) return;
+
+    // The stepper commits typed values when its field loses focus.
+    final focusManager = FocusManager.instance;
+    focusManager.primaryFocus?.unfocus();
+    focusManager.applyFocusChangesIfNeeded();
+    if (!_formKey.currentState!.validate()) return;
+
+    final system = _selectedSystem;
+    if (system == null) return;
+
+    final input = AddNewLicenseInput(
+      url: _websiteController.text,
+      responsablePersonName: _responsibleController.text,
+      system: system,
+      company: _clientController.text,
+      limit: _limitKey.currentState!.value!.toInt(),
+    );
+    Navigator.pop(context, input);
   }
 }

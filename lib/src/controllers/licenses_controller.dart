@@ -19,6 +19,7 @@ class LicensesController extends ChangeNotifier {
   List<SystemEntity> systems = [];
   List<LicenseEntity> allLicenses = [];
   List<LicenseEntity> showedLicenses = [];
+  int _searchRequest = 0;
 
   Future<CtrlResponse> addSystem(String name) async {
 
@@ -94,6 +95,7 @@ class LicensesController extends ChangeNotifier {
   }
 
   Future<CtrlResponse> searchLicense(String license) async {
+    final request = ++_searchRequest;
 
     if (license.isEmpty) {
       showedLicenses = allLicenses;
@@ -103,6 +105,7 @@ class LicensesController extends ChangeNotifier {
 
     try {
       List<LicenseEntity> response = await licensesModel.searchLicense(license);
+      if (request != _searchRequest) return CtrlResponse(success: true);
       showedLicenses = response;
       notifyListeners();
       if (showedLicenses.isEmpty){
@@ -110,6 +113,7 @@ class LicensesController extends ChangeNotifier {
       }
       return CtrlResponse(success: true,);
     } on AppException catch(e) {
+      if (request != _searchRequest) return CtrlResponse(success: true);
       return CtrlResponse(
         success: false,
         message: e.message

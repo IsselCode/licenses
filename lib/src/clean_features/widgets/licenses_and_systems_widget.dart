@@ -2,57 +2,71 @@ import 'package:flutter/material.dart';
 import 'package:issel_code_widgets/issel_code_widgets.dart';
 import 'package:licenses/src/pages/licenses_page.dart';
 import 'package:licenses/src/pages/systems_page.dart';
-import 'package:provider/provider.dart';
 
 class LicensesAndSystemsWidget extends StatefulWidget {
-  const LicensesAndSystemsWidget({super.key});
+  const LicensesAndSystemsWidget({
+    super.key,
+    required this.searchController,
+    required this.onSearch,
+  });
+
+  final TextEditingController searchController;
+  final ValueChanged<String> onSearch;
 
   @override
-  State<LicensesAndSystemsWidget> createState() => _LicensesAndSystemsWidgetState();
+  State<LicensesAndSystemsWidget> createState() =>
+      _LicensesAndSystemsWidgetState();
 }
 
 class _LicensesAndSystemsWidgetState extends State<LicensesAndSystemsWidget> {
-
-  PageController pageController = PageController();
+  final PageController pageController = PageController();
   TabSwitcherAlignStates state = TabSwitcherAlignStates.left;
+
+  @override
+  void dispose() {
+    pageController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     ThemeData theme = Theme.of(context);
     ColorScheme colorScheme = theme.colorScheme;
-    TextTheme textTheme = theme.textTheme;
-    Size size = MediaQuery.of(context).size;
 
     return Expanded(
-        child: Container(
-          padding: EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: colorScheme.surface,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(25))
-          ),
-          child: Column(
-            spacing: 10,
-            children: [
-              IsselTabSwitcher(
-                height: 60,
-                state: state,
-                leftText: "Licencias",
-                rightText: "Sistemas",
-                onChanged: changeTabState,
+      child: Container(
+        padding: EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: colorScheme.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
+        ),
+        child: Column(
+          spacing: 10,
+          children: [
+            IsselTabSwitcher(
+              color: colorScheme.surfaceContainer,
+              height: 60,
+              state: state,
+              leftText: "Licencias",
+              rightText: "Sistemas",
+              onChanged: changeTabState,
+            ),
+            Expanded(
+              child: PageView(
+                physics: NeverScrollableScrollPhysics(),
+                controller: pageController,
+                children: [
+                  LicensesPage(
+                    searchController: widget.searchController,
+                    onSearch: widget.onSearch,
+                  ),
+                  const SystemsPage(),
+                ],
               ),
-              Expanded(
-                child: PageView(
-                  physics: NeverScrollableScrollPhysics(),
-                  controller: pageController,
-                  children: [
-                    LicensesPage(),
-                    SystemsPage()
-                  ],
-                )
-              )
-            ],
-          ),
-        )
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -63,16 +77,15 @@ class _LicensesAndSystemsWidgetState extends State<LicensesAndSystemsWidget> {
         pageController.animateToPage(
           0,
           duration: Duration(milliseconds: 250),
-          curve: Curves.linearToEaseOut
+          curve: Curves.linearToEaseOut,
         );
       case TabSwitcherAlignStates.right:
         pageController.animateToPage(
           1,
           duration: Duration(milliseconds: 250),
-          curve: Curves.linearToEaseOut
+          curve: Curves.linearToEaseOut,
         );
     }
     setState(() {});
   }
-
 }
