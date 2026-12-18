@@ -20,10 +20,19 @@ import 'package:window_manager/window_manager.dart';
 import 'firebase_options.dart';
 import 'src/controllers/authentication_controller.dart';
 
+import 'package:flutter/foundation.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    FirebaseFirestore.instance.settings = const Settings(
+      persistenceEnabled: false,
+    );
+  }
 
   await injectContainer();
   final navigation = locator<NavigationService>();
